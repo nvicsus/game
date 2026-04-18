@@ -1,0 +1,33 @@
+name: Create PR in another repo
+
+on:
+  pull_request:
+    types: [opened]
+
+jobs:
+  create-cross-pr:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Create PR in Repo B
+        env:
+          TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+          SOURCE_BRANCH: ${{ github.head_ref }}
+          TARGET_BRANCH: main
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: |
+            Auto-created from repo A PR:
+            ${{ github.event.pull_request.html_url }}
+        run: |
+          request_body=$(jq -n \
+            --arg title "$PR_TITLE" \
+            --arg body "$PR_BODY" \
+            --arg head "$SOURCE_BRANCH" \
+            --arg base "$TARGET_BRANCH" \
+            '{title: $title, body: $body, head: $head, base: $base}')
+
+          curl -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/<ORG>/<REPO_B>/pulls \
+            -d "$request_body"
